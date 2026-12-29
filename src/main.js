@@ -239,8 +239,14 @@ class ProCricketGame {
     $('btn-cam').addEventListener('click', () => {
       audio.uiClick();
       const mode = this.engine.cycleCamera();
-      $('btn-cam').textContent = mode === 'broadcast' ? 'CAM: TV' : mode === 'bat' ? 'CAM: BAT' : 'CAM: FP';
-      this._showToast(mode.toUpperCase() + ' CAM');
+      $('btn-cam').textContent = `CAM: ${mode.slice(0, 3).toUpperCase()}`;
+      this._showToast(`${mode.toUpperCase()} 4D CAM`);
+    });
+
+    $('btn-cam-reset').addEventListener('click', () => {
+      audio.uiClick();
+      this.engine.resetOrbit();
+      this._showToast('4D CAMERA RESET');
     });
 
     $('btn-sound').addEventListener('click', () => {
@@ -290,7 +296,6 @@ class ProCricketGame {
       const dx = clientX - cx;
       const dy = clientY - cy;
       if (Math.hypot(dx, dy) > 4) {
-        // Angle: up (straight) = 0, right (leg) = +PI/2, left (off) = -PI/2
         this.aimAngle = Math.atan2(dx, -dy);
         this._updateWheelVisual();
       }
@@ -330,8 +335,14 @@ class ProCricketGame {
       }
     });
 
-    // Drag pitch target directly on 3D canvas when bowling
+    // Interactive 4D Camera Orbit + Pinch-Zoom + Pitch Drag Target on 3D Canvas!
     const canvas = this.engine.renderer.domElement;
+    let orbitDragging = false;
+    let lastPX = 0;
+    let lastPY = 0;
+    let activeTouches = [];
+    let lastPinchDist = 0;
+
     const movePitchTarget = (e) => {
       const pt = this.engine.screenToPitch(e.clientX, e.clientY);
       if (pt) {
@@ -341,17 +352,61 @@ class ProCricketGame {
       }
     };
     canvas.addEventListener('pointerdown', (e) => {
-      if (!this.userIsBatting && this.phase === 'READY_BALL') {
-        this.isDraggingPitch = true;
-        movePitchTarget(e);
+      if (!this.userIsBatting && this.phase === 'READY_BALL' && e.button === 0) {
+        const pt = this.engine.screenToPitch(e.clientX, e.clientY);
+        if (pt && Math.abs(pt.x) <= 1.25 && pt.z >= -3 && pt.z <= 9.6) {
+          this.isDraggingPitch = true;
+          movePitchTarget(e);
+          return;
+        }
       }
+      // Otherwise drag smoothly orbits the 4D camera!
+      orbitDragging = true;
+      lastPX = e.clientX;
+      lastPY = e.clientY;
     });
     canvas.addEventListener('pointermove', (e) => {
       if (this.isDraggingPitch && !this.userIsBatting && this.phase === 'READY_BALL') {
         movePitchTarget(e);
+      } else if (orbitDragging) {
+        const dx = e.clientX - lastPX;
+        const dy = e.clientY - lastPY;
+        lastPX = e.clientX;
+        lastPY = e.clientY;
+        this.engine.adjustOrbit(-dx * 0.006, dy * 0.0045);
       }
     });
-    window.addEventListener('pointerup', () => { this.isDraggingPitch = false; });
+    window.addEventListener('pointerup', () => {
+      this.isDraggingPitch = false;
+      orbitDragging = false;
+    });
+    canvas.addEventListener('dblclick', () => this.engine.resetOrbit());
+    canvas.addEventListener('wheel', (e) => {
+      this.engine.adjustZoom(e.deltaY * 0.0008);
+    }, { passive: true });
+    // Two-finger pinch-to-zoom on Android touchscreens
+    canvas.addEventListener('touchstart', (e) => {
+      activeTouches = Array.from(e.touches);
+      if (activeTouches.length === 2) {
+        lastPinchDist = Math.hypot(
+          activeTouches[0].clientX - activeTouches[1].clientX,
+          activeTouches[0].clientY - activeTouches[1].clientY
+        );
+      }
+    }, { passive: true });
+    canvas.addEventListener('touchmove', (e) => {
+      if (e.touches.length === 2) {
+        const d = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        if (lastPinchDist > 0) {
+          this.engine.adjustZoom((lastPinchDist - d) * 0.004);
+        }
+        lastPinchDist = d;
+      }
+    }, { passive: true });
+    canvas.addEventListener('touchend', () => { lastPinchDist = 0; }, { passive: true });
 
     // Desktop keyboard support (super convenient for testing & PC play too!)
     window.addEventListener('keydown', (e) => {
@@ -526,8 +581,9 @@ class ProCricketGame {
     this.cur = this.inningsData[0];
 
     this.engine.rebuildAtmosphere(this.timeMode, this.pitchKey);
-    const chosenCam = $('sel-cam-mode')?.value || 'auto';
-    this.engine.cameraMode = chosenCam === 'auto' ? (this.userIsBatting ? 'bat' : 'broadcast') : chosenCam;
+    const chosenCam = $('sel-cam-mode')?.value || 'umpire';
+    this.engine.cameraMode = chosenCam;
+    this.engine.resetOrbit();
     $('btn-cam').textContent = `CAM: ${this.engine.cameraMode.slice(0, 3).toUpperCase()}`;
     $('pitch-pill').textContent = PITCH_TYPES[this.pitchKey].name;
     this._setCommentary(
@@ -551,8 +607,10 @@ class ProCricketGame {
     this.userIsBatting = !this.userIsBatting;
     this.battingTeam = this.userIsBatting ? this.userTeam : this.oppTeam;
     this.bowlingTeam = this.userIsBatting ? this.oppTeam : this.userTeam;
-    this.engine.cameraMode = this.userIsBatting ? 'bat' : 'broadcast';
-    $('btn-cam').textContent = this.userIsBatting ? 'CAM: BAT' : 'CAM: TV';
+    const chosenCam = $('sel-cam-mode')?.value || 'umpire';
+    this.engine.cameraMode = chosenCam;
+    this.engine.resetOrbit();
+    $('btn-cam').textContent = `CAM: ${this.engine.cameraMode.slice(0, 3).toUpperCase()}`;
 
     this.inningsData[1] = this._createInningsState(this.battingTeam, this.bowlingTeam);
     this.cur = this.inningsData[1];
@@ -1430,7 +1488,14 @@ class ProCricketGame {
       animateCricketer(this.engine.nonStriker, 'bat_idle', t + 0.8);
     }
     if (this.engine.bowler && this.phase !== 'RUNUP' && this.phase !== 'WICKET_CELEB') {
-      animateCricketer(this.engine.bowler, 'field_idle', t + 1.2);
+      if (this.phase === 'BALL_FLIGHT' && this.engine.bowler.root.position.z < -6.2) {
+        const ftSpeed = this.delivery?.isSpin ? 1.8 : 4.2 * Math.max(0.25, 1 - this.ballFlightTime);
+        this.engine.bowler.root.position.z += ftSpeed * dt;
+        this.engine.bowler.root.position.x = Math.max(0.35, this.engine.bowler.root.position.x - 0.35 * dt);
+        animateCricketer(this.engine.bowler, 'run', t, { speed: this.delivery?.isSpin ? 3.5 : 6.2 });
+      } else {
+        animateCricketer(this.engine.bowler, 'field_idle', t + 1.2);
+      }
     }
 
     this.engine.animateIdleActors(t, this.umpireSignal);

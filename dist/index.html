@@ -52,7 +52,8 @@
       <div class="top-actions">
         <button id="btn-field" class="icon-btn" title="Field Preset">FLD: BAL</button>
         <button id="btn-replay" class="icon-btn" title="Hawk-Eye Replay">REPLAY</button>
-        <button id="btn-cam" class="icon-btn" title="Switch Camera">CAM</button>
+        <button id="btn-cam" class="icon-btn" title="Switch Camera">CAM: UMP</button>
+        <button id="btn-cam-reset" class="icon-btn" title="Reset 4D Camera">4D RST</button>
         <button id="btn-sound" class="icon-btn" title="Toggle Sound">SFX</button>
         <button id="btn-pause" class="icon-btn" title="Pause">II</button>
       </div>
@@ -259,11 +260,12 @@
           <div class="field-group">
             <label>CAMERA</label>
             <select id="sel-cam-mode">
-              <option value="auto" selected>Auto (Role)</option>
+              <option value="umpire" selected>Umpire TV (Real)</option>
               <option value="bat">Behind Bat</option>
-              <option value="broadcast">TV Broadcast</option>
+              <option value="helmet">Helmet FP</option>
               <option value="side">Side Angle</option>
               <option value="drone">Aerial Drone</option>
+              <option value="crowd">Crowd Stand</option>
             </select>
           </div>
         </div>

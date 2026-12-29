@@ -12,7 +12,8 @@ export class CricketEngine {
 
     const w = container.clientWidth || window.innerWidth;
     const h = container.clientHeight || window.innerHeight;
-    this.camera = new THREE.PerspectiveCamera(46, w / h, 0.15, 420);
+    // Authentic broadcast telephoto FOV (36°) gives rich 3D depth & fills screen with real-scale athletes!
+    this.camera = new THREE.PerspectiveCamera(36, w / h, 0.15, 420);
 
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -24,15 +25,21 @@ export class CricketEngine {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.12;
     container.appendChild(this.renderer.domElement);
 
     setSharedBatTexture(createBatTexture());
 
     this.timeMode = 'night';
     this.pitchKey = 'balanced';
-    this.cameraMode = 'broadcast'; // 'broadcast' | 'bat' | 'helmet'
+    this.cameraMode = 'umpire'; // 'umpire' | 'bat' | 'helmet' | 'side' | 'drone' | 'crowd'
     this.fieldPreset = 'balanced';
+
+    // Interactive 4D Camera Orbit / Zoom offsets
+    this.orbitYaw = 0;
+    this.orbitPitch = 0;
+    this.orbitZoom = 1.0;
+    this.targetFov = 36;
 
     this.stadium = buildStadium(this.scene, this.timeMode, PITCH_TYPES[this.pitchKey]);
     this.playersGroup = new THREE.Group();
@@ -379,44 +386,61 @@ export class CricketEngine {
   }
 
   cycleCamera() {
-    const modes = ['broadcast', 'bat', 'helmet', 'side', 'drone', 'crowd'];
+    const modes = ['umpire', 'bat', 'helmet', 'side', 'drone', 'crowd'];
     const i = modes.indexOf(this.cameraMode);
     this.cameraMode = modes[(i + 1) % modes.length];
+    this.resetOrbit();
     return this.cameraMode;
+  }
+
+  resetOrbit() {
+    this.orbitYaw = 0;
+    this.orbitPitch = 0;
+    this.orbitZoom = 1.0;
+  }
+
+  adjustOrbit(dYaw, dPitch) {
+    this.orbitYaw = Math.max(-1.85, Math.min(1.85, this.orbitYaw + dYaw));
+    this.orbitPitch = Math.max(-0.28, Math.min(0.65, this.orbitPitch + dPitch));
+  }
+
+  adjustZoom(delta) {
+    this.orbitZoom = Math.max(0.58, Math.min(1.85, this.orbitZoom + delta));
   }
 
   triggerShake(amount = 0.25) {
     this.shakeAmount = Math.max(this.shakeAmount, amount);
   }
 
-  setCameraGoal(pos, look) {
+  setCameraGoal(pos, look, fov = 36) {
     this.camTargetPos.set(pos[0], pos[1], pos[2]);
     this.camTargetLook.set(look[0], look[1], look[2]);
+    this.targetFov = fov;
   }
 
   applyGameplayCamera(phase, ballPos, replayOrbitAngle = 0) {
     if (phase === 'MENU') {
       const a = this.clockTime * 0.12;
-      this.setCameraGoal([Math.sin(a) * 52, 16 + Math.sin(a * 0.6) * 3, Math.cos(a) * 52], [0, 5.5, 0]);
+      this.setCameraGoal([Math.sin(a) * 50, 14.5 + Math.sin(a * 0.6) * 2.5, Math.cos(a) * 50], [0, 4.5, 0], 42);
       return;
     }
 
     if (phase === 'INTRO') {
-      // Sweeping aerial broadcast intro flying across the roof into the pitch
       const p = Math.min(1, replayOrbitAngle);
       const ang = -0.9 + p * 1.45;
       const rad = 74 - p * 44;
       const h = 30 - p * 23;
-      this.setCameraGoal([Math.sin(ang) * rad, h, Math.cos(ang) * rad], [0, 2.2, 1.5]);
+      this.setCameraGoal([Math.sin(ang) * rad, h, Math.cos(ang) * rad], [0, 2.2, 1.5], 44);
       return;
     }
 
     if (phase === 'REPLAY') {
-      const r = 13.5;
+      const r = 11.5;
       const center = ballPos || new THREE.Vector3(0, 1, 6);
       this.setCameraGoal(
-        [Math.sin(replayOrbitAngle) * r, 4.6, Math.cos(replayOrbitAngle) * r + 2],
-        [center.x * 0.5, Math.max(0.7, center.y * 0.7), center.z * 0.75]
+        [Math.sin(replayOrbitAngle) * r, 3.8, Math.cos(replayOrbitAngle) * r + 3],
+        [center.x * 0.55, Math.max(0.8, center.y * 0.72), center.z * 0.8],
+        34
       );
       return;
     }
@@ -425,35 +449,41 @@ export class CricketEngine {
       const bx = ballPos.x;
       const bz = ballPos.z;
       const dist = Math.hypot(bx, bz);
-      const lift = Math.max(9.5, 10 + ballPos.y * 0.65 + dist * 0.14);
-      const back = Math.max(18, dist * 0.48);
+      const lift = Math.max(7.2, 7.8 + ballPos.y * 0.58 + dist * 0.12);
+      const back = Math.max(15, dist * 0.42);
       const dirX = dist > 1 ? bx / dist : 0;
       const dirZ = dist > 1 ? bz / dist : -1;
       this.setCameraGoal(
-        [bx - dirX * back * 0.65 + 7, lift, bz - dirZ * back * 0.65 + 16],
-        [bx * 0.88, Math.max(0.6, ballPos.y * 0.62), bz * 0.88]
+        [bx - dirX * back * 0.6 + 6, lift, bz - dirZ * back * 0.6 + 14],
+        [bx * 0.9, Math.max(0.7, ballPos.y * 0.62), bz * 0.9],
+        38
       );
       return;
     }
 
     if (phase === 'WICKET_CELEB') {
-      this.setCameraGoal([4.2, 2.8, FIELD.HALF_PITCH + 5.8], [0, 0.85, FIELD.HALF_PITCH]);
+      // Dramatic low-angle close-up orbiting the shattered LED stumps!
+      const a = this.clockTime * 0.55;
+      this.setCameraGoal([Math.sin(a) * 5.2, 1.85, FIELD.HALF_PITCH + Math.cos(a) * 5.2], [0, 0.85, FIELD.HALF_PITCH], 32);
       return;
     }
 
-    if (this.cameraMode === 'broadcast') {
-      this.setCameraGoal([1.4, 5.2, -25.2], [0, 1.35, FIELD.HALF_PITCH - 0.5]);
+    // Main camera modes
+    if (this.cameraMode === 'umpire') {
+      // ICONIC REAL CRICKET TV VIEW: right behind the bowling-end umpire's shoulder!
+      this.setCameraGoal([-0.92, 2.38, -14.2], [0.05, 1.05, FIELD.HALF_PITCH - 0.6], 34);
     } else if (this.cameraMode === 'bat') {
-      this.setCameraGoal([0.2, 3.35, FIELD.HALF_PITCH + 8.0], [0, 1.35, -5.5]);
+      // Close action view right behind striker (scaled so full 3D athlete fills frame!)
+      this.setCameraGoal([0.22, 2.55, FIELD.HALF_PITCH + 5.8], [0, 1.15, -5.0], 38);
     } else if (this.cameraMode === 'side') {
-      this.setCameraGoal([22.5, 4.4, 4.0], [0, 1.2, 4.0]);
+      this.setCameraGoal([16.5, 2.9, 5.2], [0, 1.15, 5.2], 36);
     } else if (this.cameraMode === 'drone') {
-      this.setCameraGoal([Math.sin(this.clockTime * 0.25) * 32, 36, Math.cos(this.clockTime * 0.25) * 32], [0, 0.5, 0]);
+      this.setCameraGoal([Math.sin(this.clockTime * 0.25) * 32, 32, Math.cos(this.clockTime * 0.25) * 32], [0, 0.5, 0], 44);
     } else if (this.cameraMode === 'crowd') {
-      this.setCameraGoal([46, 13.5, 44], [0, 2.2, 2]);
+      this.setCameraGoal([42, 11.5, 40], [0, 1.8, 2], 42);
     } else {
-      // Helmet / close striker view
-      this.setCameraGoal([this.striker ? this.striker.root.position.x * 0.5 : -0.3, 1.95, FIELD.HALF_PITCH + 1.4], [0, 1.1, -6.5]);
+      // Helmet / immersive first-person striker view
+      this.setCameraGoal([this.striker ? this.striker.root.position.x * 0.5 : -0.3, 1.88, FIELD.HALF_PITCH + 0.9], [0, 1.12, -8.5], 44);
     }
   }
 
@@ -477,16 +507,13 @@ export class CricketEngine {
   stepVisuals(dt) {
     this.clockTime += dt;
 
-    // Step living stadium environment (birds, flags, rain, crowd waves)
     if (this.stadium && this.stadium.stepEnvironment) {
       this.stadium.stepEnvironment(this.clockTime, dt);
     }
 
-    // Step stumps/bails physics
     this.stadium.stepWicketPhysics(this.stadium.strikerWicket, dt);
     this.stadium.stepWicketPhysics(this.stadium.bowlerWicket, dt);
 
-    // Step particles
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
       p.life -= dt;
@@ -511,10 +538,39 @@ export class CricketEngine {
       p.mesh.material.opacity = Math.max(0, p.life / p.maxLife);
     }
 
-    // Smooth camera lerp + impact shake
-    const lerpSpeed = Math.min(1, dt * 4.8);
-    this.camera.position.lerp(this.camTargetPos, lerpSpeed);
-    this.camCurrentLook.lerp(this.camTargetLook, Math.min(1, dt * 6.0));
+    // Apply interactive 4D orbit & zoom offsets around camera target look point!
+    const rel = this.camTargetPos.clone().sub(this.camTargetLook);
+    const radius = rel.length() * this.orbitZoom;
+    if (this.orbitYaw !== 0 || this.orbitPitch !== 0) {
+      const horiz = Math.hypot(rel.x, rel.z);
+      const baseYaw = Math.atan2(rel.x, rel.z) + this.orbitYaw;
+      const basePitch = Math.atan2(rel.y, Math.max(0.01, horiz)) + this.orbitPitch;
+      const clampedPitch = Math.max(0.06, Math.min(1.25, basePitch));
+      rel.set(
+        Math.sin(baseYaw) * Math.cos(clampedPitch) * radius,
+        Math.sin(clampedPitch) * radius,
+        Math.cos(baseYaw) * Math.cos(clampedPitch) * radius
+      );
+    } else if (this.orbitZoom !== 1.0) {
+      rel.multiplyScalar(this.orbitZoom);
+    }
+
+    // Subtle organic handheld broadcast operator breathing sway
+    const swayX = Math.sin(this.clockTime * 0.9) * 0.06;
+    const swayY = Math.cos(this.clockTime * 0.65) * 0.04;
+    const finalGoalPos = this.camTargetLook.clone().add(rel);
+    finalGoalPos.x += swayX;
+    finalGoalPos.y = Math.max(0.85, finalGoalPos.y + swayY);
+
+    const lerpSpeed = Math.min(1, dt * 5.2);
+    this.camera.position.lerp(finalGoalPos, lerpSpeed);
+    this.camCurrentLook.lerp(this.camTargetLook, Math.min(1, dt * 6.5));
+
+    // Smooth telephoto lens FOV lerp
+    if (Math.abs(this.camera.fov - this.targetFov) > 0.05) {
+      this.camera.fov += (this.targetFov - this.camera.fov) * Math.min(1, dt * 5.0);
+      this.camera.updateProjectionMatrix();
+    }
 
     if (this.shakeAmount > 0.004) {
       this.camera.position.x += (Math.random() - 0.5) * this.shakeAmount;
