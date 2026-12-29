@@ -37,7 +37,8 @@ export function computeDeliveryPhysics({
   const kph = def.minKph + (def.maxKph - def.minKph) * (0.45 + accuracy * 0.55);
   const speedMs = (kph * 1000) / 3600;
   const wetFactor = isWet ? 0.94 : 1.0;
-  const simSpeed = speedMs * 0.68 * pitchCfg.speed * wetFactor;
+  // Tuned for authentic readable flight (~0.88s fast, ~0.98s swing, ~1.30s spin) while displaying real KPH!
+  const simSpeed = speedMs * 0.50 * pitchCfg.speed * wetFactor;
 
   const spread = (1 - accuracy) * 0.58;
   const tx = targetX + (Math.random() * 2 - 1) * spread;

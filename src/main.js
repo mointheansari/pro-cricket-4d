@@ -650,8 +650,11 @@ class ProCricketGame {
     this.engine.clearHawkEye();
     this.engine.resetBallPosition();
 
+    const nextBowlerStyle = this.bowlingTeam.players[this.cur.bowlerIdx]?.style;
+    const isNextSpin = nextBowlerStyle === 'SPIN';
+    this.bowlerStartZ = isNextSpin ? -15.2 : -24.0;
     if (this.engine.bowler) {
-      this.engine.bowler.root.position.set(0.95, 0, -18.8);
+      this.engine.bowler.root.position.set(0.96, 0, this.bowlerStartZ);
       if (this.engine.bowler.heldBall) this.engine.bowler.heldBall.visible = true;
     }
     const isLeft = this.battingTeam.players[this.cur.strikerIdx]?.style === 'LHB';
@@ -672,9 +675,8 @@ class ProCricketGame {
     $('bowling-controls').classList.toggle('hidden', this.userIsBatting);
 
     if (this.userIsBatting) {
-      // Auto-pick AI delivery and launch smoothly after brief pause!
       this.aiPlan = chooseAIDelivery({
-        bowlerStyle: this.bowlingTeam.players[this.cur.bowlerIdx].style,
+        bowlerStyle: nextBowlerStyle,
         difficulty: this.difficulty,
       });
       this.bowlTarget.x = this.aiPlan.targetX;
@@ -683,7 +685,7 @@ class ProCricketGame {
         if (this.phase === 'READY_BALL' && !this.paused && this.userIsBatting) {
           this.startRunup(this.aiPlan);
         }
-      }, 950);
+      }, 1350);
     } else {
       $('btn-bowl-text').textContent = 'BOWL';
       $('btn-bowl-sub').textContent = 'SET POWER';
@@ -1238,22 +1240,42 @@ class ProCricketGame {
 
     if (this.phase === 'RUNUP') {
       this.runupTimer += dt;
-      const runDur = this.delivery.isSpin ? 0.65 : 1.05;
+      const isSpin = Boolean(this.delivery.isSpin);
+      const runDur = isSpin ? 1.95 : 3.40;
+      const startZ = isSpin ? -15.2 : -24.0;
       const p = Math.min(1, this.runupTimer / runDur);
+      // Smooth athletic acceleration curve (walk -> jog -> sprint!)
+      const moveP = p < 0.25 ? p * 0.45 : 0.1125 + Math.pow((p - 0.25) / 0.75, 1.38) * 0.8875;
       if (this.engine.bowler) {
-        const bz = -18.8 + (this.releaseZ + 18.8) * p;
-        this.engine.bowler.root.position.set(0.92 - p * 0.2, 0, bz);
-        if (p < 0.72) {
-          animateCricketer(this.engine.bowler, 'run', t, { speed: this.delivery.isSpin ? 5.2 : 8.2 });
+        const bz = startZ + (this.releaseZ - startZ) * moveP;
+        this.engine.bowler.root.position.set(0.96 - moveP * 0.24, 0, bz);
+        if (isSpin) {
+          if (p < 0.56) {
+            animateCricketer(this.engine.bowler, 'bowl_walk', t);
+          } else if (p < 0.78) {
+            animateCricketer(this.engine.bowler, 'bowl_gather', t, { progress: (p - 0.56) / 0.22 });
+          } else {
+            animateCricketer(this.engine.bowler, 'bowl_action', t, { progress: (p - 0.78) / 0.22, isSpin: true });
+          }
         } else {
-          animateCricketer(this.engine.bowler, 'bowl_action', t, {
-            progress: (p - 0.72) / 0.28,
-            isSpin: this.delivery.isSpin,
-          });
+          if (p < 0.25) {
+            animateCricketer(this.engine.bowler, 'bowl_walk', t);
+          } else if (p < 0.72) {
+            const spd = 6.2 + ((p - 0.25) / 0.47) * 4.4;
+            animateCricketer(this.engine.bowler, 'run', t, { speed: spd });
+          } else if (p < 0.86) {
+            animateCricketer(this.engine.bowler, 'bowl_gather', t, { progress: (p - 0.72) / 0.14 });
+          } else {
+            animateCricketer(this.engine.bowler, 'bowl_action', t, { progress: (p - 0.86) / 0.14, isSpin: false });
+          }
         }
       }
       if (this.engine.striker) {
-        animateCricketer(this.engine.striker, 'bat_backlift', t, { progress: Math.max(0, (p - 0.4) / 0.6) });
+        if (p < 0.65) {
+          animateCricketer(this.engine.striker, 'bat_idle', t);
+        } else {
+          animateCricketer(this.engine.striker, 'bat_backlift', t, { progress: (p - 0.65) / 0.35 });
+        }
       }
       if (p >= 1) {
         this.releaseBall();
