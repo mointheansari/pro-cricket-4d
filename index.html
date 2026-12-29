@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#071120" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Pro Cricket 4D</title>
+</head>
+<body>
+  <div id="game-root">
+    <div id="canvas-wrap"></div>
+
+    <!-- Floating Feedback & Speed Gun -->
+    <div id="timing-toast" class="hidden"></div>
+    <div id="speed-gun" class="hidden"><span id="speed-val">142</span><small>KM/H</small></div>
+
+    <!-- Broadcast Event Banner -->
+    <div id="event-banner" class="hidden">
+      <div class="banner-inner">
+        <div id="banner-title">SIX!</div>
+        <div id="banner-sub">MASSIVE HIT • 98m</div>
+      </div>
+    </div>
+
+    <!-- Live Ball-by-Ball Commentary Ticker -->
+    <div id="commentary-bar" class="hidden">
+      <span class="comm-badge">LIVE</span>
+      <span id="comm-text">Welcome to the international broadcast!</span>
+    </div>
+
+    <!-- Cinematic Match Intro Overlay -->
+    <div id="intro-overlay" class="hidden">
+      <div class="intro-card">
+        <div class="modal-kicker">INTERNATIONAL MATCH BROADCAST</div>
+        <h2 id="intro-matchup">IND vs AUS</h2>
+        <div id="intro-report" class="intro-report"></div>
+        <div id="intro-xi" class="intro-xi"></div>
+      </div>
+      <button id="btn-skip-intro" class="skip-btn intro-skip">SKIP INTRO →</button>
+    </div>
+
+    <!-- TOP BAR -->
+    <div id="top-bar" class="hidden">
+      <div class="match-pill">
+        <span id="phase-badge">1ST INN</span>
+        <span id="pitch-pill">BALANCED</span>
+        <span id="partnership-pill">P'SHIP 0(0)</span>
+      </div>
+      <div class="top-actions">
+        <button id="btn-field" class="icon-btn" title="Field Preset">FLD: BAL</button>
+        <button id="btn-replay" class="icon-btn" title="Hawk-Eye Replay">REPLAY</button>
+        <button id="btn-cam" class="icon-btn" title="Switch Camera">CAM</button>
+        <button id="btn-sound" class="icon-btn" title="Toggle Sound">SFX</button>
+        <button id="btn-pause" class="icon-btn" title="Pause">II</button>
+      </div>
+    </div>
+
+    <!-- REPLAY INDICATOR -->
+    <div id="replay-bar" class="hidden">
+      <span class="rec-dot"></span>
+      <span>HAWK-EYE 4D REPLAY • SLOW-MO</span>
+      <button id="btn-skip-replay" class="skip-btn">SKIP</button>
+    </div>
+
+    <!-- ACTIVE CONTROLS -->
+    <div id="controls-layer" class="hidden">
+      <!-- BATTING HUD -->
+      <div id="batting-controls" class="control-set hidden">
+        <div class="left-pad">
+          <div id="shot-wheel" aria-label="Shot direction wheel">
+            <div class="wheel-label top">STR</div>
+            <div class="wheel-label left">OFF</div>
+            <div class="wheel-label right">LEG</div>
+            <div class="wheel-label bottom">RMP</div>
+            <div class="wheel-cross"></div>
+            <div id="wheel-knob"></div>
+          </div>
+          <div id="aim-readout">COVER DRIVE</div>
+          <div class="foot-row">
+            <button id="btn-front" class="seg-btn active">FRONT</button>
+            <button id="btn-back" class="seg-btn">BACK</button>
+          </div>
+        </div>
+
+        <div class="center-meter">
+          <div id="timing-meter-wrap" class="hidden">
+            <div class="meter-label">TIMING</div>
+            <div class="meter-track">
+              <div class="meter-zone yellow"></div>
+              <div class="meter-zone green"></div>
+              <div id="timing-cursor"></div>
+            </div>
+          </div>
+          <div id="run-controls" class="hidden">
+            <button id="btn-run" class="run-btn">RUN!</button>
+            <button id="btn-cancel-run" class="cancel-btn">STAY</button>
+          </div>
+        </div>
+
+        <div class="right-pad">
+          <button id="btn-loft" class="action-btn loft-btn">
+            <span class="btn-main">LOFT</span>
+            <span class="btn-sub">POWER 6 / HELI</span>
+          </button>
+          <div class="sub-action-row">
+            <button id="btn-ground" class="action-btn ground-btn">
+              <span class="btn-main">DRIVE</span>
+              <span class="btn-sub">GROUND</span>
+            </button>
+            <button id="btn-defend" class="action-btn defend-btn">
+              <span class="btn-main">BLOCK</span>
+              <span class="btn-sub">DEFEND</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOWLING HUD -->
+      <div id="bowling-controls" class="control-set hidden">
+        <div class="left-pad bowl-info">
+          <div class="bowl-hint">DRAG TARGET ON PITCH</div>
+          <div id="delivery-pills">
+            <button data-del="fast" class="del-pill active">FAST</button>
+            <button data-del="swing" class="del-pill">SWING</button>
+            <button data-del="revswing" class="del-pill">REV</button>
+            <button data-del="bouncer" class="del-pill">BNCR</button>
+            <button data-del="yorker" class="del-pill">YRKR</button>
+            <button data-del="offspin" class="del-pill">OFF</button>
+            <button data-del="legspin" class="del-pill">LEG</button>
+            <button data-del="googly" class="del-pill">GOOG</button>
+          </div>
+          <div id="length-readout">GOOD LENGTH</div>
+        </div>
+
+        <div class="right-pad bowl-pad">
+          <div id="bowl-meter-wrap" class="hidden">
+            <div class="meter-label">RELEASE POWER</div>
+            <div class="meter-track">
+              <div class="meter-zone green-bowl"></div>
+              <div id="bowl-cursor"></div>
+            </div>
+          </div>
+          <button id="btn-bowl" class="action-btn bowl-btn">
+            <span class="btn-main" id="btn-bowl-text">BOWL</span>
+            <span class="btn-sub" id="btn-bowl-sub">SET POWER</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- TV BROADCAST SCOREBUG -->
+    <div id="scorebug" class="hidden">
+      <div class="sb-team">
+        <div class="sb-flag" id="sb-flag"></div>
+        <div class="sb-score-block">
+          <div class="sb-code-row">
+            <span id="sb-bat-code">IND</span>
+            <span id="sb-vs">vs AUS</span>
+          </div>
+          <div class="sb-runs"><span id="sb-score">0/0</span> <small id="sb-overs">(0.0)</small></div>
+        </div>
+      </div>
+
+      <div class="sb-divider"></div>
+
+      <div class="sb-batters">
+        <div class="sb-line active" id="sb-b1-row">
+          <span class="sb-name" id="sb-b1-name">R. Sharma*</span>
+          <span class="sb-stat" id="sb-b1-stat">0(0)</span>
+        </div>
+        <div class="sb-line" id="sb-b2-row">
+          <span class="sb-name" id="sb-b2-name">V. Kohli</span>
+          <span class="sb-stat" id="sb-b2-stat">0(0)</span>
+        </div>
+      </div>
+
+      <div class="sb-divider hide-narrow"></div>
+
+      <div class="sb-bowler">
+        <div class="sb-line">
+          <span class="sb-name" id="sb-bwl-name">P. Cummins</span>
+          <span class="sb-stat" id="sb-bwl-stat">0-0</span>
+        </div>
+        <div class="sb-balls" id="sb-over-balls"></div>
+      </div>
+
+      <div class="sb-meta">
+        <div id="sb-rate">CRR 0.00</div>
+        <div id="sb-target" class="sb-target">1ST INN</div>
+      </div>
+    </div>
+
+    <!-- TITLE MENU OVERLAY -->
+    <div id="menu-screen" class="overlay-screen">
+      <div class="menu-hero">
+        <div class="brand-kicker">BROADCAST 3D CRICKET SIMULATION • V2.0</div>
+        <h1 class="brand-title">PRO CRICKET <span>4D</span></h1>
+        <p class="brand-sub">10 Nations • Dynamic Weather & Rain • 17 Shots • LBW Hawk-Eye • Live Commentary</p>
+      </div>
+
+      <div class="menu-panel">
+        <div class="menu-grid">
+          <div class="field-group">
+            <label>YOUR TEAM</label>
+            <select id="sel-user-team"></select>
+          </div>
+          <div class="field-group">
+            <label>OPPONENT</label>
+            <select id="sel-opp-team"></select>
+          </div>
+          <div class="field-group">
+            <label>FORMAT</label>
+            <select id="sel-overs">
+              <option value="1">Super Over (1 Ov)</option>
+              <option value="2" selected>Quick T2 (2 Ov)</option>
+              <option value="5">T5 Clash (5 Ov)</option>
+              <option value="10">T10 Pro (10 Ov)</option>
+              <option value="20">T20 Full (20 Ov)</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label>WEATHER / TIME</label>
+            <select id="sel-time">
+              <option value="night" selected>Night Lights</option>
+              <option value="dusk">Sunset Dusk</option>
+              <option value="day">Sunny Day</option>
+              <option value="cloudy">Overcast</option>
+              <option value="rain">Rain Drizzle</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label>PITCH</label>
+            <select id="sel-pitch">
+              <option value="balanced" selected>Balanced</option>
+              <option value="green">Green Pace</option>
+              <option value="dusty">Dusty Spin</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label>GRAPHICS</label>
+            <select id="sel-gfx">
+              <option value="low">Low</option>
+              <option value="medium">Medium</option>
+              <option value="high" selected>High</option>
+              <option value="ultra">Ultra</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label>DIFFICULTY</label>
+            <select id="sel-diff">
+              <option value="amateur">Amateur</option>
+              <option value="pro" selected>Pro</option>
+              <option value="legend">Legend</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label>CAMERA</label>
+            <select id="sel-cam-mode">
+              <option value="auto" selected>Auto (Role)</option>
+              <option value="bat">Behind Bat</option>
+              <option value="broadcast">TV Broadcast</option>
+              <option value="side">Side Angle</option>
+              <option value="drone">Aerial Drone</option>
+            </select>
+          </div>
+        </div>
+
+        <button id="btn-play" class="primary-cta">PLAY MATCH</button>
+      </div>
+    </div>
+
+    <!-- TOSS CEREMONY MODAL -->
+    <div id="toss-screen" class="overlay-screen hidden">
+      <div class="modal-card">
+        <div class="modal-kicker">PRE-MATCH TOSS CEREMONY</div>
+        <h2 id="toss-title">CALL THE COIN</h2>
+        <div id="coin-visual" class="coin">
+          <div class="coin-face">4D</div>
+        </div>
+        <div id="toss-pitch-box" class="toss-report-box"></div>
+        <div id="toss-call-btns" class="btn-row">
+          <button id="btn-heads" class="primary-cta sm">HEADS</button>
+          <button id="btn-tails" class="primary-cta sm alt">TAILS</button>
+        </div>
+        <div id="toss-choice-btns" class="btn-row hidden">
+          <button id="btn-choose-bat" class="primary-cta sm">BAT FIRST</button>
+          <button id="btn-choose-bowl" class="primary-cta sm alt">BOWL FIRST</button>
+        </div>
+        <p id="toss-result-text" class="modal-sub"></p>
+      </div>
+    </div>
+
+    <!-- INNINGS BREAK / POST-MATCH CEREMONY MODAL -->
+    <div id="summary-screen" class="overlay-screen hidden">
+      <div class="modal-card wide">
+        <div class="modal-kicker" id="sum-kicker">INNINGS BREAK</div>
+        <h2 id="sum-title">IND 28/1 (2.0)</h2>
+        <p id="sum-sub" class="modal-sub">AUS need 29 runs in 12 balls</p>
+        <div id="potm-badge" class="potm-badge hidden"></div>
+        <div id="scorecard-wrap" class="scorecard-wrap"></div>
+        <div class="btn-row">
+          <button id="btn-sum-next" class="primary-cta sm">START 2ND INNINGS</button>
+          <button id="btn-sum-menu" class="secondary-cta sm">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAUSE MODAL -->
+    <div id="pause-screen" class="overlay-screen hidden">
+      <div class="modal-card">
+        <div class="modal-kicker">MATCH PAUSED</div>
+        <h2>PRO CRICKET 4D</h2>
+        <div class="pause-stack">
+          <button id="btn-resume" class="primary-cta sm">RESUME</button>
+          <button id="btn-restart" class="secondary-cta sm">RESTART MATCH</button>
+          <button id="btn-quit" class="secondary-cta sm danger">MAIN MENU</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
